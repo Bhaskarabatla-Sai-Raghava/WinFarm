@@ -1,7 +1,9 @@
 
 import streamlit as st
+import pandas as pd
 
 from services.geocoding import search_locations
+from services.weather_client import get_72_hour_forecast
 
 
 st.set_page_config(
@@ -16,6 +18,11 @@ st.write(
     "and agricultural decision-support application."
 )
 
+
+# -------------------------------------------------
+# FARM REGISTRATION
+# -------------------------------------------------
+
 st.header("Register Your Farm")
 
 with st.form("farm_registration"):
@@ -27,85 +34,227 @@ with st.form("farm_registration"):
 
     crop = st.selectbox(
         "Select your crop",
-        [
-            "Wheat",
-            "Mustard",
-            "Potato",
-            "Peas",
-            "Other"
-        ]
+        ["Wheat", "Mustard", "Potato", "Peas", "Other"]
     )
 
-    submitted = st.form_submit_button(
-        "Find My Farm"
-    )
+    submitted = st.form_submit_button("Find My Farm")
 
 
 if submitted:
 
     if not location.strip():
+
         st.error("Please enter your farm location.")
 
     else:
 
-        with st.spinner("Finding your farm location..."):
+        try:
+            results = search_locations(location)
 
-            try:
-                results = search_locations(location)
+            st.session_state["location_results"] = results
+            st.session_state["selected_crop"] = crop
 
-                st.session_state["location_results"] = results
-                st.session_state["selected_crop"] = crop
+            # Clear the previous farm and forecast.
+            st.session_state.pop("farm_profile", None)
+            st.session_state.pop("weather_forecast", None)
 
-            except RuntimeError as error:
-                st.error(str(error))
+            if not results:
+                st.warning("No matching location found.")
+
+        except RuntimeError as error:
+            st.error(str(error))
 
 
-# Display matching locations
+# -------------------------------------------------
+# LOCATION CONFIRMATION
+# -------------------------------------------------
+
 results = st.session_state.get("location_results", [])
 
 if results:
 
-    st.subheader("Confirm Your Farm Location")
-
-    def location_label(index):
-        item = results[index]
-
-        return (
-            f"{item['name']}, "
-            f"{item.get('admin1', '')}, "
-            f"{item.get('country', '')}"
-        )
+    st.subheader("Confirm your farm location")
 
     selected_index = st.selectbox(
-        "Which location is yours?",
+        "Choose the correct location",
         range(len(results)),
-        format_func=location_label
+        format_func=lambda i: (
+            f"{results[i]['name']}, "
+            f"{results[i].get('admin1', '')}, "
+            f"{results[i].get('country', '')}"
+        )
     )
 
     if st.button("Confirm Location"):
 
         selected = results[selected_index]
 
-        farm_profile = {
+        st.session_state["farm_profile"] = {
             "location": selected["name"],
             "state": selected.get("admin1"),
             "latitude": selected["latitude"],
             "longitude": selected["longitude"],
-            "timezone": selected.get("timezone"),
+            "timezone": selected.get("timezone", "auto"),
             "crop": st.session_state["selected_crop"]
         }
 
-        st.session_state["farm_profile"] = farm_profile
+        st.session_state.pop("weather_forecast", None)
 
-        st.success("Farm location registered!")
 
-        st.json(farm_profile)
+# -------------------------------------------------
+# DISPLAY FARM PROFILE
+# -------------------------------------------------
 
-elif submitted and not location.strip():
-    pass
+profile = st.session_state.get("farm_profile")
 
-elif submitted:
-    st.warning(
-        "No matching location found. "
-        "Try entering the village with its district or state."
+if profile:
+
+    st.divider()
+
+    st.header("Your Farm")
+
+    st.write(
+        f"**Location:** {profile['location']}, "
+        f"{profile.get('state') or ''}"
+    )
+
+    st.write(f"**Crop:** {profile['crop']}")
+
+    st.caption(
+        f"Coordinates: {profile['latitude']}, "
+        f"{profile['longitude']}"
+    )
+
+    # -------------------------------------------------
+    # WEATHER FORECAST
+    # -------------------------------------------------
+
+    st.divider()
+
+    st.header("72-Hour Weather Forecast")
+
+    if st.button("Fetch / Refresh Weather"):
+
+        try:
+
+            with st.spinner("Retrieving weather forecast..."):
+
+                forecast = get_72_hour_forecast(
+                    latitude=profile["latitude"],
+                    longitude=profile["longitude"],
+                    timezone=profile.get("timezone", "auto")
+                )
+
+                st.session_state["weather_forecast"] = forecast
+
+        except RuntimeError as error:
+
+            st.error(str(error))
+
+
+    forecast = st.session_state.get("weather_forecast")
+
+    if forecast:
+
+        df = pd.DataFrame(forecast["hourly"])
+
+        if df.empty:
+            st.warning("No weather data available.")
+
+        else:
+
+            # Convert time to datetime for charting.
+            df["time"] = pd.to_datetime(df["time"])
+
+            st.success(
+                f"Retrieved {len(df)} hourly forecast records."
+            )
+
+            st.caption(
+                f"Forecast timezone: {forecast['timezone']}"
+            )
+
+            # -----------------------------------------
+            # SUMMARY METRICS
+            # -----------------------------------------
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric(
+                "Lowest temperature",
+                f"{df['temperature_2m'].min():.1f} °C"
+            )
+
+            col2.metric(
+                "Highest humidity",
+                f"{df['relative_humidity_2m'].max():.0f}%"
+            )
+
+            col3.metric(
+                "Lowest visibility",
+                f"{df['visibility'].min() / 1000:.1f} km"
+            )
+
+            # -----------------------------------------
+            # TEMPERATURE CHART
+            # -----------------------------------------
+
+            st.subheader("Temperature over the next 72 hours")
+
+            temperature_chart = df.set_index("time")[
+                ["temperature_2m"]
+            ]
+
+            st.line_chart(temperature_chart)
+
+            # -----------------------------------------
+            # COMPLETE HOURLY DATA
+            # -----------------------------------------
+
+            st.subheader("Hourly weather details")
+
+            display_df = df[
+                [
+                    "time",
+                    "temperature_2m",
+                    "relative_humidity_2m",
+                    "dew_point_2m",
+                    "cloud_cover",
+                    "visibility",
+                    "wind_speed_10m",
+                    "precipitation_probability"
+                ]
+            ].copy()
+
+            display_df["visibility"] = (
+                display_df["visibility"] / 1000
+            )
+
+            display_df = display_df.rename(columns={
+                "time": "Time",
+                "temperature_2m": "Temperature (°C)",
+                "relative_humidity_2m": "Humidity (%)",
+                "dew_point_2m": "Dew Point (°C)",
+                "cloud_cover": "Cloud Cover (%)",
+                "visibility": "Visibility (km)",
+                "wind_speed_10m": "Wind Speed (km/h)",
+                "precipitation_probability": "Rain Probability (%)"
+            })
+
+            st.dataframe(
+                display_df,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            st.caption(
+                "Weather forecasts are model estimates, "
+                "not guaranteed field-level observations."
+            )
+
+else:
+
+    st.info(
+        "Register and confirm your farm location "
+        "to retrieve its weather forecast."
     )
