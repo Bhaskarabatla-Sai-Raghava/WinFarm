@@ -1,42 +1,33 @@
 
 import streamlit as st
 
-# Page configuration
+from services.geocoding import search_locations
+
+
 st.set_page_config(
-    page_title="Project Title",
+    page_title="Winfarm",
     layout="wide"
 )
 
-# Application heading
-st.title("Project Title")
-
-st.subheader("Your farm's winter weather companion")
+st.title("Winfarm")
 
 st.write(
-    "Monitor upcoming weather risks, "
-    "understand crop-specific advisories, "
-    "and estimate financial exposure."
+    "Your 72-hour winter weather risk monitoring "
+    "and agricultural decision-support application."
 )
 
-st.info(
-    "Start by registering your farm location "
-    "and the crop you have planted."
-)
+st.header("Register Your Farm")
 
-# Farmer registration form
 with st.form("farm_registration"):
 
-    st.header("Farm Registration")
-
     location = st.text_input(
-        "Farm Location",
-        placeholder="Village, District, State"
+        "Farm location",
+        placeholder="Example: Karnal, Haryana"
     )
 
     crop = st.selectbox(
-        "Select the crop planted",
+        "Select your crop",
         [
-            "Select a crop",
             "Wheat",
             "Mustard",
             "Potato",
@@ -46,25 +37,75 @@ with st.form("farm_registration"):
     )
 
     submitted = st.form_submit_button(
-        "Register Farm"
+        "Find My Farm"
     )
 
-# Validate farmer inputs
+
 if submitted:
 
     if not location.strip():
         st.error("Please enter your farm location.")
 
-    elif crop == "Select a crop":
-        st.error("Please select your crop.")
-
     else:
-        st.success("Farm profile registered!")
 
-        st.write("**Location:**", location.strip())
-        st.write("**Crop:**", crop)
+        with st.spinner("Finding your farm location..."):
 
-        st.info(
-            "Weather monitoring will be connected "
-            "in the next development stage."
+            try:
+                results = search_locations(location)
+
+                st.session_state["location_results"] = results
+                st.session_state["selected_crop"] = crop
+
+            except RuntimeError as error:
+                st.error(str(error))
+
+
+# Display matching locations
+results = st.session_state.get("location_results", [])
+
+if results:
+
+    st.subheader("Confirm Your Farm Location")
+
+    def location_label(index):
+        item = results[index]
+
+        return (
+            f"{item['name']}, "
+            f"{item.get('admin1', '')}, "
+            f"{item.get('country', '')}"
         )
+
+    selected_index = st.selectbox(
+        "Which location is yours?",
+        range(len(results)),
+        format_func=location_label
+    )
+
+    if st.button("Confirm Location"):
+
+        selected = results[selected_index]
+
+        farm_profile = {
+            "location": selected["name"],
+            "state": selected.get("admin1"),
+            "latitude": selected["latitude"],
+            "longitude": selected["longitude"],
+            "timezone": selected.get("timezone"),
+            "crop": st.session_state["selected_crop"]
+        }
+
+        st.session_state["farm_profile"] = farm_profile
+
+        st.success("Farm location registered!")
+
+        st.json(farm_profile)
+
+elif submitted and not location.strip():
+    pass
+
+elif submitted:
+    st.warning(
+        "No matching location found. "
+        "Try entering the village with its district or state."
+    )
