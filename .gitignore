@@ -1,9 +1,10 @@
 # Python virtual environment
 .venv/
+venv/
 
 # Python cache
 __pycache__/
-*.pyc
+*.py[cod]
 
 # Secrets
 .env
@@ -12,3 +13,6 @@ __pycache__/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# IDE files
+.vscode/
