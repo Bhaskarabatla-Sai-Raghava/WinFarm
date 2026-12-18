@@ -1,4 +1,6 @@
 
+from engines.crop_model import assess_tomato_cold_exposure
+from engines.financial_engine import calculate_financial_exposure
 from engines.advisory_engine import generate_advisories
 from engines.risk_engine import analyze_weather
 import streamlit as st
@@ -33,11 +35,27 @@ with st.form("farm_registration"):
         "Farm location",
         placeholder="Example: Karnal, Haryana"
     )
-
     crop = st.selectbox(
         "Select your crop",
-        ["Wheat", "Mustard", "Potato", "Peas", "Other"]
-    )
+    [
+        "Tomato",
+        "Potato",
+        "Wheat",
+        "Maize",
+        "Other"
+    ]
+)
+    growth_stage = st.selectbox(
+    "Current crop growth stage",
+    [
+        "Early vegetative",
+        "Flowering",
+        "Fruit set / fruiting",
+        "Fruit development",
+        "Ripening",
+        "Not sure"
+    ]
+)
 
     submitted = st.form_submit_button("Find My Farm")
 
@@ -55,6 +73,7 @@ if submitted:
 
             st.session_state["location_results"] = results
             st.session_state["selected_crop"] = crop
+            st.session_state["selected_growth_stage"] = growth_stage
 
             # Clear the previous farm and forecast.
             st.session_state.pop("farm_profile", None)
@@ -90,15 +109,19 @@ if results:
     if st.button("Confirm Location"):
 
         selected = results[selected_index]
-
         st.session_state["farm_profile"] = {
-            "location": selected["name"],
-            "state": selected.get("admin1"),
-            "latitude": selected["latitude"],
-            "longitude": selected["longitude"],
-            "timezone": selected.get("timezone", "auto"),
-            "crop": st.session_state["selected_crop"]
-        }
+    "location": selected["name"],
+    "state": selected.get("admin1"),
+    "district": selected.get("admin2") or "",
+    "latitude": selected["latitude"],
+    "longitude": selected["longitude"],
+    "timezone": selected.get("timezone", "auto"),
+    "crop": st.session_state["selected_crop"],
+    "growth_stage": st.session_state.get(
+        "selected_growth_stage", "Not sure"
+    )
+}
+        
 
         st.session_state.pop("weather_forecast", None)
 
@@ -108,6 +131,7 @@ if results:
 # -------------------------------------------------
 
 profile = st.session_state.get("farm_profile")
+
 
 if profile:
 
@@ -119,6 +143,7 @@ if profile:
         f"**Location:** {profile['location']}, "
         f"{profile.get('state') or ''}"
     )
+    
 
     st.write(f"**Crop:** {profile['crop']}")
 
@@ -267,6 +292,63 @@ if profile:
 
                 risks = analyze_weather(forecast["hourly"])
 
+                # -----------------------------------------
+                # TOMATO CROP IMPACT ASSESSMENT
+                # -----------------------------------------
+
+                crop_assessment = None
+
+                if profile["crop"] == "Tomato":
+
+                    st.divider()
+
+                    st.header("Tomato Crop Impact Assessment")
+
+                    crop_assessment = assess_tomato_cold_exposure(
+                        forecast["hourly"],
+                        profile.get("growth_stage", "Not sure")
+                    )
+
+                    st.write(crop_assessment["message"])
+
+                    col1, col2, col3 = st.columns(3)
+
+                    col1.metric(
+                        "Minimum forecast temperature",
+                        f"{crop_assessment['minimum_forecast_temperature']} °C"
+                    )
+
+                    col2.metric(
+                        "Hours below 15°C",
+                        crop_assessment["hours_below_15"]
+                    )
+
+                    col3.metric(
+                        "Hours below 12°C",
+                        crop_assessment["hours_below_12"]
+                    )
+
+                    st.caption(
+                        f"Growth stage: {crop_assessment['growth_stage']}"
+                    )
+
+                    st.caption(
+                        f"Reference: {crop_assessment['source']}"
+                    )
+
+                    st.markdown(
+                        "[View ICAR-IIVR tomato research]"
+                        "(https://icariivr.org.in/wp-content/uploads/2026/12/Tech-Bulletin-No.-119_NICRA-final.pdf)"
+                    )
+
+                else:
+
+                    st.info(
+                        "Crop-specific impact assessment "
+                        "is currently configured for Tomato."
+                    )
+
+
                 col1, col2, col3 = st.columns(3)
 
                 with col1:
@@ -361,6 +443,75 @@ if profile:
                     "[Check official IMD agricultural advisories]"
                     "(https://webgis.imd.gov.in/agro/)"
                 )
+
+                # -----------------------------------------
+                # FINANCIAL RISK ESTIMATOR
+                # -----------------------------------------
+
+                st.divider()
+
+                st.header("Financial Risk Assessment")
+
+                st.write(
+                    "Enter your expected crop yield and "
+                    "selling price to estimate financial exposure."
+                )
+
+                with st.form("financial_form"):
+
+                    expected_yield = st.number_input(
+                        "Expected yield per acre (kg)",
+                        min_value=0.0,
+                        value=0.0,
+                        step=100.0
+                    )
+
+                    selling_price = st.number_input(
+                        "Expected selling price (₹/quintal)",
+                        min_value=0.0,
+                        value=0.0,
+                        step=100.0
+                    )
+
+                    calculate = st.form_submit_button(
+                        "Calculate Financial Exposure"
+                    )
+
+                if calculate:
+
+                    if expected_yield <= 0 or selling_price <= 0:
+
+                        st.warning(
+                            "Please enter valid yield and selling price."
+                        )
+
+                    else:
+
+                        financial = calculate_financial_exposure(
+                            expected_yield,
+                            selling_price
+                        )
+
+                        st.metric(
+                            "Estimated crop value per acre",
+                            f"₹{financial['crop_value_per_acre']:,}"
+                        )
+
+                        st.subheader(
+                            "What-if Financial Exposure"
+                        )
+
+                        st.dataframe(
+                            financial["scenarios"],
+                            use_container_width=True,
+                            hide_index=True
+                        )
+
+                        st.info(
+                            "The 5%, 10% and 15% figures are "
+                            "illustrative yield-loss scenarios, "
+                            "not predictions of actual weather damage."
+                        )
 
 
             except ValueError as error:

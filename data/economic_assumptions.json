@@ -1,0 +1,35 @@
+
+{
+  "records": [
+    {
+      "state": "Telangana",
+      "district": "Hyderabad",
+      "crop": "Wheat",
+
+      "yield_kg_per_hectare": null,
+      "yield_reference_year": null,
+
+      "modal_price_rupees_per_quintal": null,
+      "market_name": null,
+      "price_date": null,
+
+      "loss_fraction_by_hazard": {
+        "frost": {
+          "low": null,
+          "high": null,
+          "source": null
+        },
+        "cold": {
+          "low": null,
+          "high": null,
+          "source": null
+        },
+        "fog": {
+          "low": null,
+          "high": null,
+          "source": null
+        }
+      }
+    }
+  ]
+}

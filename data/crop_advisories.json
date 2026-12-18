@@ -9,27 +9,52 @@
   "crop_guidance": {
     "Wheat": {
       "Frost": {
-        "message": "Potential frost-conducive conditions detected. Check the latest local agricultural advisory for your crop and growth stage.",
+        "message": "Potential frost-conducive conditions detected. Check local crop-stage-specific guidance.",
         "actions": [
-          "Check the latest IMD agricultural advisory.",
           "Monitor local field conditions.",
-          "Consult your local KVK or agricultural expert about suitable protective measures."
+          "Review crop-stage-specific frost guidance.",
+          "Consult a local agricultural expert."
         ]
       },
       "Cold": {
-        "message": "Forecast indicates potentially cold conditions. Assess the crop's current growth stage before taking action.",
+        "message": "Potentially cold conditions detected.",
         "actions": [
-          "Check the official regional cold-weather warning.",
-          "Review the local wheat crop advisory.",
+          "Check the official regional weather warning.",
+          "Review local wheat crop guidance.",
           "Monitor the field for weather-related stress."
         ]
       },
       "Fog": {
         "message": "Reduced visibility is forecast. Fog alone does not confirm crop disease.",
         "actions": [
-          "Monitor field conditions and crop symptoms.",
-          "Check local agricultural guidance for humidity-related disease risks.",
-          "Avoid unnecessary crop treatments based solely on a fog forecast."
+          "Monitor crop symptoms.",
+          "Check local agricultural guidance."
+        ]
+      }
+    },
+    "Tomato": {
+      "Frost": {
+        "message": "Potential frost-conducive conditions detected. Tomato crop sensitivity depends on growth stage and local conditions.",
+        "actions": [
+          "Monitor local field conditions.",
+          "Review crop-stage-specific frost guidance.",
+          "Consult a local agricultural expert."
+        ]
+      },
+      "Cold": {
+        "message": "Potentially cold conditions detected. Assess possible crop stress using local tomato cultivation guidance.",
+        "actions": [
+          "Monitor crop health.",
+          "Check the latest Telangana horticultural advisory.",
+          "Review growth-stage-specific recommendations."
+        ]
+      },
+      "Fog": {
+        "message": "Reduced visibility and humid conditions are forecast. Prolonged leaf wetness may increase certain disease risks.",
+        "actions": [
+          "Monitor leaves for disease symptoms.",
+          "Check the latest local agricultural advisory.",
+          "Avoid unnecessary crop treatments based only on a weather forecast."
         ]
       }
     }
