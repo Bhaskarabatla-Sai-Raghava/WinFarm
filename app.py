@@ -1,4 +1,6 @@
 
+from engines.advisory_engine import generate_advisories
+from engines.risk_engine import analyze_weather
 import streamlit as st
 import pandas as pd
 
@@ -157,6 +159,7 @@ if profile:
     if forecast:
 
         df = pd.DataFrame(forecast["hourly"])
+        
 
         if df.empty:
             st.warning("No weather data available.")
@@ -251,6 +254,118 @@ if profile:
                 "Weather forecasts are model estimates, "
                 "not guaranteed field-level observations."
             )
+
+            # -----------------------------------------
+            # WINTER WEATHER RISK ANALYSIS
+            # -----------------------------------------
+
+            st.divider()
+
+            st.header("Winter Weather Risk Assessment")
+
+            try:
+
+                risks = analyze_weather(forecast["hourly"])
+
+                col1, col2, col3 = st.columns(3)
+
+                with col1:
+                    st.subheader("Frost")
+
+                    result = risks["frost"]
+
+                    if result["status"] == "WATCH":
+                        st.warning("Potential frost conditions")
+                    else:
+                        st.success("No frost-screening signal")
+
+                    st.write(result["message"])
+
+                    for item in result["hours"]:
+                        st.caption(
+                            f"{item['time']} — "
+                            f"{item['temperature']} °C"
+                        )
+
+                with col2:
+                    st.subheader("Cold weather")
+
+                    result = risks["cold"]
+
+                    if result["status"] in [
+                        "VERY_COLD_SCREEN",
+                        "COLD_WATCH"
+                    ]:
+                        st.warning(result["status"])
+
+                    elif result["status"] == "INSUFFICIENT_DATA":
+                        st.error("Insufficient data")
+
+                    else:
+                        st.success("No cold-screening signal")
+
+                    st.write(result["message"])
+
+                with col3:
+                    st.subheader("Fog")
+
+                    result = risks["fog"]
+
+                    if result["status"] == "WATCH":
+                        st.warning("Reduced visibility possible")
+                    else:
+                        st.success("No fog-screening signal")
+
+                    st.write(result["message"])
+
+                    for item in result["hours"]:
+                        st.caption(
+                            f"{item['time']} — "
+                            f"{item['visibility_m']} metres"
+                        )
+                    
+                # -----------------------------------------
+                # CROP ADVISORY ENGINE
+                # -----------------------------------------
+
+                st.divider()
+
+                st.header("Agricultural Recommendations")
+
+                advisories = generate_advisories(
+                    profile["crop"],
+                    risks
+                )
+
+                for advisory in advisories:
+
+                    with st.container(border=True):
+
+                        st.subheader(
+                            advisory["hazard"] + " Advisory"
+                        )
+
+                        st.write(advisory["message"])
+
+                        st.markdown("**Recommended next steps**")
+
+                        for action in advisory["actions"]:
+                            st.markdown(f"- {action}")
+
+                        st.caption(
+                            f"Crop: {advisory['crop']} | "
+                            f"Source reference: {advisory['source']}"
+                        )
+
+                st.markdown(
+                    "[Check official IMD agricultural advisories]"
+                    "(https://webgis.imd.gov.in/agro/)"
+                )
+
+
+            except ValueError as error:
+                st.error(str(error))
+
 
 else:
 

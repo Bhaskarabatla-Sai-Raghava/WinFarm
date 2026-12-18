@@ -1,0 +1,37 @@
+
+{
+  "sources": [
+    {
+      "name": "IMD KALP",
+      "url": "https://webgis.imd.gov.in/agro/"
+    }
+  ],
+  "crop_guidance": {
+    "Wheat": {
+      "Frost": {
+        "message": "Potential frost-conducive conditions detected. Check the latest local agricultural advisory for your crop and growth stage.",
+        "actions": [
+          "Check the latest IMD agricultural advisory.",
+          "Monitor local field conditions.",
+          "Consult your local KVK or agricultural expert about suitable protective measures."
+        ]
+      },
+      "Cold": {
+        "message": "Forecast indicates potentially cold conditions. Assess the crop's current growth stage before taking action.",
+        "actions": [
+          "Check the official regional cold-weather warning.",
+          "Review the local wheat crop advisory.",
+          "Monitor the field for weather-related stress."
+        ]
+      },
+      "Fog": {
+        "message": "Reduced visibility is forecast. Fog alone does not confirm crop disease.",
+        "actions": [
+          "Monitor field conditions and crop symptoms.",
+          "Check local agricultural guidance for humidity-related disease risks.",
+          "Avoid unnecessary crop treatments based solely on a fog forecast."
+        ]
+      }
+    }
+  }
+}
