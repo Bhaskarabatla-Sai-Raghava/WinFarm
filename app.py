@@ -1,5 +1,4 @@
 
-from services.dynamodb_client import save_assessment
 from engines.crop_model import assess_tomato_cold_exposure
 from engines.financial_engine import calculate_financial_exposure
 from engines.advisory_engine import generate_advisories
@@ -513,41 +512,6 @@ if profile:
                             "illustrative yield-loss scenarios, "
                             "not predictions of actual weather damage."
                         )
-                                                # SAVE ASSESSMENT TO DYNAMODB
-
-                        try:
-                            assessment_id = save_assessment(
-                                farm_profile=profile,
-                                risks=risks,
-                                advisories=advisories,
-                                financial_estimate={
-                                    "crop_value_per_acre":
-                                        financial["crop_value_per_acre"],
-
-                                    "scenarios":
-                                        financial["scenarios"].to_dict(
-                                            orient="records"
-                                        )
-                                },
-                                crop_assessment=crop_assessment
-                            )
-
-                            st.success(
-                                "Assessment successfully saved to DynamoDB!"
-                            )
-
-                            st.caption(
-                                f"Assessment ID: {assessment_id}"
-                            )
-
-                        except RuntimeError as error:
-                            st.error(str(error))
-
-
-            except ValueError as error:
-                st.error(str(error))
-
-
 else:
 
     st.info(
